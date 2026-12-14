@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Blackbar — audit, redact, verify PDFs</title>
+<meta name="description" content="Blackbar audits a PDF for what it is hiding, redacts it by rebuilding the pages so the text is gone, then proves the redaction by re-reading the exported file. Runs entirely in the browser.">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/styles.css">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>
+    <h1>BLACKBAR</h1>
+    <span class="tag">v1.0</span>
+  </div>
+  <p class="promise">Audit what a PDF is hiding. Redact it for real. Prove it.</p>
+  <div class="badge-local" id="badgeLocal"><span class="dot"></span>local only<span class="sep">/</span><span id="bytesOut">0 bytes uploaded</span></div>
+</header>
+
+<main id="main">
+
+  <!-- empty state -->
+  <section class="dropzone" id="dropzone">
+    <div class="drop-inner">
+      <h2>Drop a PDF here</h2>
+      <p class="sub">Blackbar reads the file in this tab. Nothing is uploaded, nothing is stored, no account.</p>
+      <div class="drop-actions">
+        <button class="btn btn-primary" id="btnChoose">Choose PDF</button>
+        <button class="btn" id="btnSample">Load sample dossier</button>
+      </div>
+      <input type="file" id="fileInput" accept="application/pdf,.pdf" hidden>
+      <ul class="drop-notes">
+        <li>Finds text you cannot see: white on white, behind images, in annotations</li>
+        <li>Finds what travels with the file: author metadata, attachments, form values</li>
+        <li>Redacts by rebuilding each page, so the characters are gone, not covered</li>
+        <li>Re-reads the exported file and shows each removed value missing</li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- workspace -->
+  <section class="workspace" id="workspace" hidden>
+    <div class="viewer">
+      <div class="viewer-bar">
+        <div class="vbar-left">
+          <button class="btn btn-icon" id="btnPrev" title="Previous page">‹</button>
+          <span class="mono pageno"><span id="pageNow">1</span> / <span id="pageTotal">1</span></span>
+          <button class="btn btn-icon" id="btnNext" title="Next page">›</button>
+        </div>
+        <div class="vbar-mid">
+          <button class="btn btn-toggle" id="btnDraw" aria-pressed="false">Draw box</button>
+          <button class="btn" id="btnUndo">Undo box</button>
+          <button class="btn" id="btnClearBoxes">Clear boxes</button>
+        </div>
+        <div class="vbar-right">
+          <label class="zoom mono">Zoom
+            <select id="zoom">
+              <option value="0.8">80%</option>
+              <option value="1" selected>100%</option>
+              <option value="1.4">140%</option>
+              <option value="1.8">180%</option>
+            </select>
+          </label>
+          <button class="btn" id="btnNew">New file</button>
+        </div>
+      </div>
+      <div class="canvas-wrap" id="canvasWrap">
+        <div class="page-holder" id="pageHolder">
+          <canvas id="pageCanvas"></canvas>
+          <div class="overlay" id="overlay"></div>
+        </div>
+        <div class="page-loading" id="pageLoading" hidden>rendering page…</div>
+      </div>
+      <div class="viewer-foot mono" id="viewerFoot"></div>
+    </div>
+
+    <aside class="inspector">
+
+      <div class="docline">
+        <div class="docname mono" id="docName">—</div>
+        <div class="docmeta mono" id="docMeta"></div>
+      </div>
+
+      <section class="card" id="cardAudit">
+        <header><h3>Audit</h3><span class="hint mono" id="auditState">reading…</span></header>
+        <div class="risk">
+          <div class="risk-num mono" id="riskNum">—</div>
+          <div class="risk-body">
+            <div class="risk-label mono" id="riskLabel">risk</div>
+            <div class="risk-bar"><i id="riskBar" style="width:0%"></i></div>
+            <div class="risk-sub mono" id="riskSub"></div>
+          </div>
+        </div>
+        <div class="findings" id="findings"></div>
+        <div class="card-actions">
+          <button class="btn btn-sm" id="btnAllOn">Select all</button>
+          <button class="btn btn-sm" id="btnAllOff">Select none</button>
+        </div>
+      </section>
+
+      <section class="card" id="cardExport">
+        <header><h3>Redact &amp; rebuild</h3></header>
+        <div class="field">
+          <label class="mono" for="dpi">Output resolution</label>
+          <select id="dpi">
+            <option value="150">150 dpi — small file</option>
+            <option value="200" selected>200 dpi — recommended</option>
+            <option value="300">300 dpi — print</option>
+          </select>
+        </div>
+        <p class="note">Each page is rebuilt as an image with the boxes burned in. The text layer, fonts, annotations, attachments and metadata are not carried over, so there is nothing left to recover.</p>
+        <button class="btn btn-primary btn-wide" id="btnRedact" disabled>Redact and rebuild</button>
+        <div class="progress" id="progress" hidden><i id="progressBar"></i><span class="mono" id="progressText"></span></div>
+      </section>
+
+      <section class="card" id="cardVerify" hidden>
+        <header><h3>Verification</h3><span class="hint mono" id="verifyState"></span></header>
+        <div class="verify-rows" id="verifyRows"></div>
+        <div class="card-actions">
+          <button class="btn btn-primary" id="btnDownload" disabled>Download PDF</button>
+          <button class="btn" id="btnReport" disabled>Download report</button>
+        </div>
+      </section>
+
+    </aside>
+  </section>
+</main>
+
+<footer class="foot mono">
+  <span>Blackbar · runs offline in the browser · no server, no upload, no account</span>
+  <span id="footRight">MIT licence</span>
+</footer>
+
+<script src="vendor/pdf.min.js"></script>
+<script src="vendor/pdf-lib.min.js"></script>
+<script src="js/patterns.js"></script>
+<script src="js/audit.js"></script>
+<script src="js/redact.js"></script>
+<script src="js/verify.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
