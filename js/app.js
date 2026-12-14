@@ -223,7 +223,7 @@
       host.appendChild(head);
 
       rows.forEach(function (f) {
-        var row = document.createElement('label');
+        var row = document.createElement('div');
         row.className = 'finding' + (f.enabled ? '' : ' off');
         row.dataset.findingId = f.id;
 
@@ -275,6 +275,8 @@
         row.appendChild(main);
         row.appendChild(flag);
 
+        // Clicking the row jumps to the page; only the checkbox itself toggles
+        // the finding, which is why this is a div and not a label.
         row.addEventListener('click', function (ev) {
           if (ev.target === cb) return;
           if (!f.page) return;
