@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Blackbar — detection rules</title>
+<style>
+  body { background:#0a0b0d; color:#d9dde3; font:13px/1.6 ui-monospace, Menlo, monospace; padding:32px; }
+  h1 { font-size:14px; letter-spacing:.18em; text-transform:uppercase; color:#8b939e; font-weight:600; }
+  .row { padding:4px 0; border-bottom:1px solid #1d2228; }
+  .pass { color:#3ecf8e; }
+  .fail { color:#ff5f56; }
+  .muted { color:#5d6570; }
+  #summary { margin-top:18px; font-size:14px; }
+</style>
+</head>
+<body>
+<h1>Detection rules</h1>
+<div id="out"></div>
+<div id="summary"></div>
+<script src="../js/patterns.js"></script>
+<script>
+(function () {
+  var P = window.BB_PATTERNS;
+  var out = document.getElementById('out');
+  var passed = 0, failed = 0;
+
+  function ids(text) {
+    return P.scan(text).map(function (d) { return d.id; });
+  }
+  function check(name, actual, expected) {
+    var ok = JSON.stringify(actual) === JSON.stringify(expected);
+    ok ? passed++ : failed++;
+    var row = document.createElement('div');
+    row.className = 'row ' + (ok ? 'pass' : 'fail');
+    row.innerHTML = (ok ? '✓ ' : '✗ ') + name +
+      (ok ? '' : ' <span class="muted">got ' + JSON.stringify(actual) + ', expected ' + JSON.stringify(expected) + '</span>');
+    out.appendChild(row);
+  }
+
+  check('plain email', ids('write to rhea.menon@example.com today'), ['email']);
+  check('email inside angle brackets', ids('<arjun.iyer@example.org>'), ['email']);
+  check('indian mobile with country code', ids('call +91 98450 11234 now'), ['phone']);
+  check('ten digit mobile', ids('9845011234'), ['phone']);
+  check('visa test card is a card', ids('4111 1111 1111 1111'), ['card']);
+  check('card with dashes', ids('4111-1111-1111-1111'), ['card']);
+  check('sixteen digits that fail Luhn are not a card', ids('1234 5678 9012 3456').indexOf('card'), -1);
+  check('twelve digit government id', ids('4321 8765 2210'), ['aadhaar']);
+  check('pan', ids('ABCDE1234F'), ['pan']);
+  check('ssn shape', ids('123-45-6789'), ['ssn']);
+  check('stripe style key', ids('sk_live_4f9c2b7e1a9d2c'), ['secret']);
+  check('github token', ids('ghp_0123456789abcdefghijABCDEFGHIJ012345'), ['secret']);
+  check('aws key id', ids('AKIAIOSFODNN7EXAMPLE'), ['secret']);
+  check('ipv4', ids('host 10.42.7.19 answered'), ['ipv4']);
+  check('ipv4 out of range is not an address', ids('999.1.2.3'), []);
+  check('employee id', ids('EMP-2041'), ['recordid']);
+  check('long hex', ids('a3f1c09b7e2d4f6a8b0c1d2e3f4a5b6c'), ['longhex']);
+  check('ticket number is not a finding', ids('IR-2291 and VL-88213'), []);
+  check('a plain sentence is clean', ids('The object was withdrawn at 02:55.'), []);
+  check('card beats the government id shape', ids('4111 1111 1111 1111').indexOf('aadhaar'), -1);
+
+  // Overlaps must never share characters.
+  var hits = P.scan('4111 1111 1111 1111 and 4321 8765 2210');
+  var overlap = hits.some(function (a, i) {
+    return hits.slice(i + 1).some(function (b) { return a.end > b.start && b.end > a.start; });
+  });
+  check('no overlapping findings', overlap, false);
+
+  document.getElementById('summary').textContent = passed + ' passed, ' + failed + ' failed';
+  document.getElementById('summary').className = failed ? 'fail' : 'pass';
+})();
+</script>
+</body>
+</html>
