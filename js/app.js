@@ -21,6 +21,8 @@
     drag: null,
     manualBoxes: {},
     outputBytes: null,
+    outputDoc: null,
+    viewMode: 'source',
     verify: null,
     dpi: 200
   };
@@ -51,6 +53,8 @@
     state.fileName = fileName;
     state.manualBoxes = {};
     state.outputBytes = null;
+    state.outputDoc = null;
+    state.viewMode = 'source';
     state.verify = null;
     state.page = 1;
     $('cardVerify').hidden = true;
@@ -81,16 +85,21 @@
     $('btnRedact').disabled = result.findings.length === 0 && Object.keys(state.manualBoxes).length === 0;
   }
 
+  function activeDoc() {
+    return state.viewMode === 'output' && state.outputDoc ? state.outputDoc : state.pdfDoc;
+  }
+
   /* ---------------- rendering ---------------- */
 
   async function renderPage(n) {
-    if (!state.pdfDoc) return;
-    n = Math.min(Math.max(1, n), state.pdfDoc.numPages);
+    var doc = activeDoc();
+    if (!doc) return;
+    n = Math.min(Math.max(1, n), doc.numPages);
     state.page = n;
     $('pageNow').textContent = n;
     $('pageLoading').hidden = false;
 
-    var page = await state.pdfDoc.getPage(n);
+    var page = await doc.getPage(n);
     var base = page.getViewport({ scale: 1 });
     var availableW = $('canvasWrap').clientWidth - 48;
     var availableH = $('canvasWrap').clientHeight - 44;
@@ -123,6 +132,10 @@
     if (!state.audit) return;
     var onPage = state.audit.findings.filter(function (f) { return f.page === state.page; }).length;
     var manual = (state.manualBoxes[state.page] || []).length;
+    if (state.viewMode === 'output') {
+      $('viewerFoot').innerHTML = '<span>rebuilt file · ' + fmtBytes(state.outputBytes ? state.outputBytes.length : 0) + ' · boxes burned in</span><span>no text layer</span>';
+      return;
+    }
     $('viewerFoot').innerHTML =
       '<span>' + Math.round((state.viewport ? state.viewport.width : 0)) + ' × ' +
       Math.round((state.viewport ? state.viewport.height : 0)) + ' px on screen</span>' +
@@ -132,7 +145,7 @@
   function drawBoxes() {
     var overlay = $('overlay');
     overlay.innerHTML = '';
-    if (!state.audit || !state.viewport) return;
+    if (!state.audit || !state.viewport || state.viewMode === 'output') return;
     var vp = state.viewport;
 
     function place(box, cls, tag) {
@@ -447,7 +460,24 @@
     $('cardVerify').hidden = false;
     $('cardVerify').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
     $('btnDownload').disabled = !result.ok;
+    $('btnShowOutput').disabled = !result.ok;
     $('btnReport').disabled = !result.ok;
+  }
+
+  async function setViewMode(mode) {
+    if (mode === 'output') {
+      if (!state.outputBytes) return;
+      if (!state.outputDoc) {
+        state.outputDoc = await window.pdfjsLib.getDocument({ data: state.outputBytes.slice(0) }).promise;
+      }
+      state.viewMode = 'output';
+    } else {
+      state.viewMode = 'source';
+    }
+    $('btnShowOutput').textContent = state.viewMode === 'output' ? 'Show original' : 'Show rebuilt file';
+    $('btnShowOutput').setAttribute('aria-pressed', String(state.viewMode === 'output'));
+    drawBoxes();
+    await renderPage(state.page);
   }
 
   function download(name, bytes, type) {
@@ -564,6 +594,10 @@
     $('dpi').addEventListener('change', function (ev) { state.dpi = parseInt(ev.target.value, 10); });
 
     $('btnRedact').addEventListener('click', doRedact);
+
+    $('btnShowOutput').addEventListener('click', function () {
+      setViewMode(state.viewMode === 'output' ? 'source' : 'output');
+    });
 
     $('btnDownload').addEventListener('click', function () {
       if (!state.outputBytes) return;
