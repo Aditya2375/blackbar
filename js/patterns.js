@@ -13,6 +13,12 @@
  *   label     what a person sees in the list
  *   severity  1 = worth a look, 2 = should be removed, 3 = remove before sharing
  *   scan      returns every match in the given string, offsets into it
+ *
+ * Writing a detector:
+ *   1. add one entry to DETECTORS at the bottom of this file
+ *   2. scan(text) returns [{ start, end, value }] for every match, in order
+ *   3. matches(re, text) turns one global regex into that shape for you
+ *   4. tests/patterns.test.html runs the rules; open it in a browser
  */
 
 (function () {
@@ -146,6 +152,21 @@
       severity: 2,
       scan: function (text) {
         return matches(/(?<![A-Za-z0-9])[a-f0-9]{32,}(?![A-Za-z0-9])/g, text);
+      }
+    },
+    {
+      // ------------------------------------------------------------------
+      // Not written yet. Fill in the body of scan() below so that the last
+      // two checks in tests/patterns.test.html pass. Nothing else in this
+      // file needs changing.
+      // ------------------------------------------------------------------
+      id: 'vehicleplate',
+      label: 'Vehicle registration (India)',
+      severity: 1,
+      scan: function (text) {
+        // Return [{ start, end, value }] for every registration number in
+        // text. matches(/pattern/g, text) gives you the offsets for free.
+        return [];
       }
     }
   ];
